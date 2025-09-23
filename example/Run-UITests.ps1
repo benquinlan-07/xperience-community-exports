@@ -11,23 +11,54 @@ $originalLocation = Get-Location
 # Configuration
 $projectPath = "DancingGoat"
 $sourceProjectPath = "..\..\..\src\XperienceCommunity.Exports"
-$testProjectPath = "..\..\..\..\src\XperienceCommunity.Exports.UITests"
-$websiteStartupDelay = 10  # seconds
+$testProjectPath = "..\..\..\src\XperienceCommunity.Exports.UITests"
+$requiresAdminNPM = $true  # Set to $true if the project uses custom admin components and requires the dev server running
 
 try {
     Write-Host "Starting UI test execution..." -ForegroundColor Green
     
     # =============================================================================
-    # Step 1: Start the npm process
+    # Step 0: Update Selenium NuGet packages
     # =============================================================================
-    Write-Host "Navigating to extension directory: $sourceProjectPath" -ForegroundColor Yellow
-    Set-Location -Path $sourceProjectPath
-    Set-Location -Path 'Client'
+    Write-Host "Updating Selenium NuGet packages in UITests project..." -ForegroundColor Yellow
+    Write-Host "Navigating to test project directory: $testProjectPath" -ForegroundColor Yellow
+    Set-Location -Path $testProjectPath
     
-    Write-Host "Starting the npm process..." -ForegroundColor Yellow
-    $npmProcess = Start-Process -FilePath "npm" -ArgumentList "run start" -PassThru
+    Write-Host "Updating Selenium.* packages..." -ForegroundColor Yellow
+    try {
+        dotnet list package | Where-Object { $_ -match "Selenium\." } | ForEach-Object {
+            if ($_ -match ">\s+(\S+)\s+") {
+                $packageName = $matches[1]
+                Write-Host "Updating package: $packageName" -ForegroundColor Gray
+                dotnet add package $packageName
+            }
+        }
+        Write-Host "✅ Selenium packages updated successfully!" -ForegroundColor Green
+    }
+    catch {
+        Write-Warning "Failed to update Selenium packages: $($_.Exception.Message)"
+        Write-Host "Continuing with existing packages..." -ForegroundColor Yellow
+    }
     
+    # Return to original location
     Set-Location -Path $originalLocation
+    
+    # =============================================================================
+    # Step 1: Start the npm process (if required)
+    # =============================================================================
+    if ($requiresAdminNPM) {
+        Write-Host "Navigating to extension directory: $sourceProjectPath" -ForegroundColor Yellow
+        Set-Location -Path $sourceProjectPath
+        Set-Location -Path 'Client'
+        
+        Write-Host "Starting the npm process..." -ForegroundColor Yellow
+        $npmProcess = Start-Process -FilePath "cmd.exe" -ArgumentList "/c npm run start" -PassThru
+        
+        Set-Location -Path $originalLocation
+    } else {
+        Write-Host "Skipping npm process start (requiresAdminNPM is false)" -ForegroundColor Gray
+        $npmProcess = $null
+    }
     
     # =============================================================================
     # Step 2: Start the website
@@ -38,13 +69,42 @@ try {
     Write-Host "Starting the website..." -ForegroundColor Yellow
     $websiteProcess = Start-Process -FilePath "dotnet" -ArgumentList "run" -PassThru
     
-    Write-Host "Waiting $websiteStartupDelay seconds for website to start and npm to initialise..." -ForegroundColor Yellow
-    Start-Sleep -Seconds $websiteStartupDelay
+    Write-Host "Waiting for website to start at https://localhost:53370..." -ForegroundColor Yellow
+    $maxAttempts = 60  # Maximum attempts (3 minutes total)
+    $attempt = 0
+    $websiteReady = $false
+    
+    while (-not $websiteReady -and $attempt -lt $maxAttempts) {
+        $attempt++
+        Write-Host "Attempt $attempt of $maxAttempts - Checking if website is ready..." -ForegroundColor Gray
+        
+        try {
+            $response = Invoke-WebRequest -Uri "https://localhost:53370" -Method GET -TimeoutSec 5 -UseBasicParsing
+            $statusCode = $response.StatusCode
+            Write-Host "Received $statusCode response." -ForegroundColor Green
+            if ($statusCode -eq 200) {
+                $websiteReady = $true
+                Write-Host "Website is ready! Received 200 response." -ForegroundColor Green
+            }
+        }
+        catch {
+            Write-Host "Website not ready yet (attempt $attempt): $($_.Exception.Message)" -ForegroundColor Gray
+        }
+        
+        if (-not $websiteReady) {
+            Start-Sleep -Seconds 3
+        }
+    }
+    
+    if (-not $websiteReady) {
+        throw "Website failed to start after $($maxAttempts * 3) seconds"
+    }
     
     # =============================================================================
     # Step 3: Run the UI tests
     # =============================================================================
     Write-Host "Navigating to test project directory: $testProjectPath" -ForegroundColor Yellow
+    Set-Location -Path "../"
     Set-Location -Path $testProjectPath
     
     # Create test results directory
@@ -90,7 +150,7 @@ finally {
     # =============================================================================
     Write-Host "Cleaning up..." -ForegroundColor Yellow
     
-    # Stop the npm process
+    # Stop the npm process (if it was started)
     if ($npmProcess -and !$npmProcess.HasExited) {
         Write-Host "Stopping npm process and child processes (ID: $($npmProcess.Id))..." -ForegroundColor Yellow
         
@@ -110,6 +170,10 @@ finally {
                 Write-Warning "Could not stop npm process: $_"
             }
         }
+    } elseif ($requiresAdminNPM) {
+        Write-Host "npm process was not running or already exited." -ForegroundColor Gray
+    } else {
+        Write-Host "npm process was not started (requiresAdminNPM was false)." -ForegroundColor Gray
     }
     
     # Stop the website process
