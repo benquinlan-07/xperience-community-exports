@@ -6,25 +6,31 @@ namespace XperienceCommunity.Exports.UITests.Helpers
     {
         public static void GoToMembers(WebDriver driver)
         {
-            // Open the admin
-            NavigationHelpers.GoToAdmin(driver);
-            // Click on the forms application tile
-            var formsTile = driver.FindByAttribute("data-testid", "action-tile-members");
-            formsTile.Click();
+            NavigationHelpers.GoToPath(driver, "/admin/members");
         }
 
         public static void EnsureMembersExist(WebDriver driver)
         {
             GoToMembers(driver);
 
-            // Check for table rows
-            var tableRows = driver.WithReducedWaitTime(d => driver.FindAllByAttribute("data-testid", "table-row"));
-            if (tableRows.Count > 0)
+            var exportButtons = driver.WithReducedWaitTime(d => driver.FindAllByAttribute("aria-label", "Export"));
+            if (exportButtons.Count > 0)
                 return;
 
             RegisterNewMember(driver);
 
-            EnsureMembersExist(driver);
+            var memberWasCreated = SpinWait.SpinUntil(() =>
+            {
+                GoToMembers(driver);
+                return driver
+                    .WithReducedWaitTime(d => d.FindAllByAttribute("aria-label", "Export"))
+                    .Count > 0;
+            }, TimeSpan.FromSeconds(30));
+
+            if (!memberWasCreated)
+            {
+                throw new WebDriverException("Member registration did not produce an exportable member.");
+            }
         }
 
         public static void EnsureNoMembers(WebDriver driver)
@@ -65,6 +71,11 @@ namespace XperienceCommunity.Exports.UITests.Helpers
             formPasswords[1].SendKeys("xperience");
             var submitButton = form.FindElement(By.CssSelector("input[type='submit'],button[type='submit']"));
             submitButton.Click();
+
+            if (!SpinWait.SpinUntil(() => !driver.Url.Contains("/account/register", StringComparison.OrdinalIgnoreCase), TimeSpan.FromSeconds(15)))
+            {
+                throw new WebDriverException("Member registration did not complete.");
+            }
         }
     }
 }

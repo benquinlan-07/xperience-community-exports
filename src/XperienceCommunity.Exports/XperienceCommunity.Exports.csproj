@@ -13,7 +13,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="CsvHelper" Version="33.1.0" />
-		<PackageReference Include="kentico.xperience.admin" Version="30.8.0" />
+		<PackageReference Include="kentico.xperience.admin" Version="31.11.0" />
 	</ItemGroup>
   <PropertyGroup>
     <Title>Xperience by Kentico Exports</Title>

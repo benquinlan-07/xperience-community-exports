@@ -16,10 +16,7 @@ namespace XperienceCommunity.Exports.UITests.PageExtenders
         {
             // Sign in to admin
             NavigationHelpers.SignInToAdmin(WebDriver);
-            // Click on the forms application tile
-            var usersTile = WebDriver.FindByAttribute("data-testid", "action-tile-users");
-            usersTile.Click();
-            // Go to the contact form
+            NavigationHelpers.GoToPath(WebDriver, "/admin/users");
             var exportButton = WebDriver.FindByAttribute("aria-label", "Export");
             exportButton.Click();
             // Wait for the export to complete

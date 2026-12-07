@@ -4,19 +4,14 @@ namespace XperienceCommunity.Exports.UITests.Helpers
 {
     internal class FormHelper
     {
+        public static void GoToForms(WebDriver driver)
+        {
+            NavigationHelpers.GoToPath(driver, "/admin/forms/3/list");
+        }
+
         public static void GoToContactFormSubmissions(WebDriver driver)
         {
-            // Open the admin
-            NavigationHelpers.GoToAdmin(driver);
-            // Click on the forms application tile
-            var formsTile = driver.FindByAttribute("data-testid", "action-tile-forms");
-            formsTile.Click();
-            // Go to the contact form
-            var contactForm = driver.FindByAttribute("title", "Contact Us");
-            contactForm.Click();
-            // Go to submissions
-            var submissionsMenuItem = driver.FindByAttribute("aria-label", "Submissions");
-            submissionsMenuItem.Click();
+            NavigationHelpers.GoToPath(driver, "/admin/forms/3/list/2/submissions");
         }
 
         public static void EnsureContactFormSubmissions(WebDriver driver)

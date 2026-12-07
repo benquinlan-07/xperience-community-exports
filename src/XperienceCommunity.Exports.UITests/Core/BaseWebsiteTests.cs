@@ -16,8 +16,7 @@ namespace XperienceCommunity.Exports.UITests.Core
         public void Website_Did_Start()
         {
             NavigationHelpers.GoToHomepage(WebDriver);
-            var logo = WebDriver.FindElement(By.ClassName("logo-image"));
-            ClassicAssert.IsNotNull(logo);
+            ClassicAssert.That(WebDriver.Title, Does.StartWith("Home - Dancing Goat"));
         }
 
         [Test]

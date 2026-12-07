@@ -44,11 +44,11 @@ public abstract class ExportPageExtender<TPage> : PageExtender<TPage> where TPag
                 }
             };
 
-            var result = await _permissionEvaluator.Evaluate(Permissions.Name);
+            var hasExportPermission = await HasExportPermission();
 
             _ = Page.PageConfiguration
                 .HeaderActions
-                .AddActionWithCustomComponent(component, $"Export", disabled: !result.Succeeded, icon: "xp-arrow-down-line", title: "export");
+                .AddActionWithCustomComponent(component, "Export", disabled: !hasExportPermission, icon: "xp-arrow-down-line", title: "export");
         }
     }
 
@@ -56,12 +56,28 @@ public abstract class ExportPageExtender<TPage> : PageExtender<TPage> where TPag
 
     protected virtual Task<bool> CanSeeExportAction() => Task.FromResult(true);
 
+    protected virtual async Task<bool> HasExportPermission()
+    {
+        var result = await _permissionEvaluator.Evaluate(Permissions.Name);
+        return result.Succeeded;
+    }
+
+    protected async Task EnsureExportPermission()
+    {
+        if (!await HasExportPermission())
+        {
+            throw new ForbiddenAccessException();
+        }
+    }
+
     protected virtual bool CanExportColumn(string columnName) => true;
 
     public abstract Task<ICommandResponse> ExportCommandHandler(CancellationToken cancellationToken = default);
 
     protected async Task<ICommandResponse> Export(IEnumerable<IDataContainer> data, CancellationToken cancellationToken = default)
     {
+        await EnsureExportPermission();
+
         if (_exportTransformations != null)
         {
             foreach (var exportTransformation in _exportTransformations)
